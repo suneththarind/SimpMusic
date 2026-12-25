@@ -1,6 +1,12 @@
 name: Build release APK (FOSS)
 on:
   workflow_dispatch:
+    inputs:
+      build_vivo:
+        description: 'Also build vivo edition (com.spotify.music)'
+        required: false
+        type: boolean
+        default: false
   push:
     branches:
       - 'dev'
@@ -37,17 +43,23 @@ jobs:
           cache: 'gradle'
 
       - name: Update build product flavor
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: |
           echo "" >> ./gradle.properties
-          echo "isFullBuild=true" >> ./gradle.properties
+          if [ -n "$SENTRY_DSN" ]; then
+            echo "isFullBuild=true" >> ./gradle.properties
+          else
+            echo "isFullBuild=false" >> ./gradle.properties
+          fi
 
       - name: Update Sentry Secrets
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: |
-          echo 'SENTRY_DSN=${{ secrets.SENTRY_DSN }}' > ./local.properties
-          echo "SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}" >> ./local.properties
+          echo "SENTRY_DSN=$SENTRY_DSN" > ./local.properties
+          echo "SENTRY_AUTH_TOKEN=$SENTRY_AUTH_TOKEN" >> ./local.properties
 
       - name: Update Last.fm secrets
         env:
@@ -55,9 +67,9 @@ jobs:
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
         run: |
-          echo "LASTFM_API_KEY=${{ secrets.LASTFM_API_KEY }}" >> ./local.properties
-          echo "LASTFM_SECRET=${{ secrets.LASTFM_SECRET }}" >> ./local.properties
-          echo "DISCORD_CLIENT_ID=${{ secrets.DISCORD_CLIENT_ID }}" >> ./local.properties
+          echo "LASTFM_API_KEY=$LASTFM_API_KEY" >> ./local.properties
+          echo "LASTFM_SECRET=$LASTFM_SECRET" >> ./local.properties
+          echo "DISCORD_CLIENT_ID=$DISCORD_CLIENT_ID" >> ./local.properties
 
       - name: Generate aboutLibraries.json
         run: ./gradlew exportLibraryDefinitions
@@ -65,17 +77,25 @@ jobs:
       - name: Build release APK
         run: ./gradlew androidApp:assembleRelease
 
-      - name: Check build-tools version
+      - name: Check build-tools version & signing secret
+        id: check_env
         shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
-          BUILD_TOOL_VERSION=$(ls /usr/local/lib/android/sdk/build-tools/ | tail -n 1)
-          echo "BUILD_TOOL_VERSION=$BUILD_TOOL_VERSION" >> $GITHUB_ENV
-          echo Last build tool version is: $BUILD_TOOL_VERSION
+          BUILD_TOOL_VERSION=$(ls /usr/local/lib/android/sdk/build-tools/ | sort -V | tail -n 1)
+          echo "BUILD_TOOL_VERSION=$BUILD_TOOL_VERSION" >> "$GITHUB_ENV"
+          echo "Last build tool version is: $BUILD_TOOL_VERSION"
+          if [ -n "$SIGNING_KEY" ]; then
+            echo "has_signing_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_signing_key=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      # A pull request from a fork gets no secrets, so it only checks that the APK builds.
+      # Use repo signing key when configured.
       - uses: kevin-david/zipalign-sign-android-release@v2
         id: sign_app
-        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        if: steps.check_env.outputs.has_signing_key == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         with:
           releaseDirectory: androidApp/build/outputs/apk/release
           signingKeyBase64: ${{ secrets.SIGNING_KEY }}
@@ -84,17 +104,63 @@ jobs:
           keyPassword: ${{ secrets.KEY_PASSWORD }}
           zipAlign: true
         env:
-            BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOL_VERSION }}
+          BUILD_TOOLS_VERSION: ${{ env.BUILD_TOOL_VERSION }}
+
+      # Fallback: sign with a temporary test keystore so the test APK installs directly on Android.
+      - name: Sign APK with temporary test keystore
+        id: sign_test
+        if: steps.check_env.outputs.has_signing_key == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="/usr/local/lib/android/sdk/build-tools/${BUILD_TOOL_VERSION}"
+          KEYSTORE="${RUNNER_TEMP}/svara-test.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=SVARA Test,O=SVARA,C=US"
+
+          OUT_DIR="androidApp/build/outputs/apk/release"
+          COUNT=0
+          for APK in "$OUT_DIR"/*-unsigned.apk; do
+            [ -f "$APK" ] || continue
+            BASE="$(basename "$APK" -unsigned.apk)"
+            ALIGNED="${OUT_DIR}/${BASE}-aligned.apk"
+            SIGNED="${OUT_DIR}/SVARA-test-${BASE#androidApp-}-signed.apk"
+            "$BUILD_TOOLS/zipalign" -f -v 4 "$APK" "$ALIGNED"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias androiddebugkey \
+              --ks-pass pass:android \
+              --key-pass pass:android \
+              --out "$SIGNED" \
+              "$ALIGNED"
+            rm -f "$ALIGNED"
+            echo "Signed: $SIGNED"
+            COUNT=$((COUNT + 1))
+          done
+          if [ "$COUNT" -eq 0 ]; then
+            echo "Error: no *-unsigned.apk files found in $OUT_DIR"
+            ls -la "$OUT_DIR" || true
+            exit 1
+          fi
+          ls -lh "$OUT_DIR"/*-signed.apk
 
       - name: Upload APK
-        if: steps.sign_app.outcome == 'success'
+        if: steps.sign_app.outcome == 'success' || steps.sign_test.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: app
+          name: ${{ steps.check_env.outputs.has_signing_key == 'true' && 'SVARA-release-apk' || 'SVARA-test-apk' }}
           path: androidApp/build/outputs/apk/release/*-signed.apk
 
   # SimpMusic for vivo (vivoAndroidApp, com.spotify.music), same Full build as above.
   build-vivo:
+    if: github.event_name != 'workflow_dispatch' || inputs.build_vivo == true
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
