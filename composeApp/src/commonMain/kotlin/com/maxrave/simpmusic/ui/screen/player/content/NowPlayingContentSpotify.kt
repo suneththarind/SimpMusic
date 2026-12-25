@@ -565,10 +565,18 @@ fun NowPlayingContentSpotify(
                                             mutableStateOf(state.screenData.thumbnailURL)
                                         }
                                         val isAudioDisc = !(state.screenData.isVideo && state.shouldShowVideo)
+                                        val bassPulse =
+                                            com.maxrave.simpmusic.ui.theme.rememberSvaraBassPulse(
+                                                videoId = state.videoId,
+                                                positionMs = state.timelineState.current,
+                                                isPlaying = state.controllerState.isPlaying && isAudioDisc,
+                                            )
                                         val spinAngle =
                                             com.maxrave.simpmusic.ui.theme.rememberSvaraSpinAngle(
                                                 isPlaying = state.controllerState.isPlaying && isAudioDisc,
+                                                bassPulse = bassPulse,
                                             )
+                                        val discBeatScale = 1f + 0.055f * bassPulse
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier =
@@ -580,6 +588,7 @@ fun NowPlayingContentSpotify(
                                             if (isAudioDisc) {
                                                 com.maxrave.simpmusic.ui.theme.SvaraVinylDiscRing(
                                                     isPlaying = state.controllerState.isPlaying,
+                                                    bassPulse = bassPulse,
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
                                             }
@@ -592,10 +601,16 @@ fun NowPlayingContentSpotify(
                                                             if (isAudioDisc) {
                                                                 Modifier
                                                                     .fillMaxSize(0.79f)
-                                                                    .shadow(
-                                                                        elevation = 16.dp,
+                                                                    .graphicsLayer {
+                                                                        scaleX = discBeatScale
+                                                                        scaleY = discBeatScale
+                                                                    }.shadow(
+                                                                        elevation = (14f + 12f * bassPulse).dp,
                                                                         shape = CircleShape,
-                                                                        spotColor = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.65f),
+                                                                        spotColor =
+                                                                            com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(
+                                                                                alpha = (0.55f + 0.42f * bassPulse).coerceAtMost(1f),
+                                                                            ),
                                                                         ambientColor = Color.Transparent,
                                                                     )
                                                             } else {
@@ -647,8 +662,11 @@ fun NowPlayingContentSpotify(
                                                                         .graphicsLayer { rotationZ = spinAngle }
                                                                         .clip(CircleShape)
                                                                         .border(
-                                                                            width = 2.dp,
-                                                                            color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.72f),
+                                                                            width = (2f + 1.5f * bassPulse).dp,
+                                                                            color =
+                                                                                com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(
+                                                                                    alpha = (0.62f + 0.38f * bassPulse).coerceAtMost(1f),
+                                                                                ),
                                                                             shape = CircleShape,
                                                                         )
                                                                 },

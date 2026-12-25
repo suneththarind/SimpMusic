@@ -650,15 +650,63 @@ private suspend fun launchExit(
 }
 
 /**
+ * Reads the real-time bass hit strength (`0f..1f`) measured directly from the decoded audio stream
+ * via `MediaPlayerInterface.bassPulse` (zero extra permissions; works across Android, iOS & Desktop).
+ * Applies instant kick-drum attack and smooth exponential decay.
+ */
+@Composable
+fun rememberSvaraBassPulse(
+    videoId: String?,
+    positionMs: Long,
+    isPlaying: Boolean,
+): Float {
+    val player = org.koin.compose.koinInject<com.maxrave.domain.mediaservice.handler.MediaPlayerHandler>().player
+    val playhead =
+        com.maxrave.simpmusic.ui.screen.player.content.applemusic.rememberSweepPlayhead(
+            rawMs = positionMs,
+            running = isPlaying,
+        )
+    val currentVideoId by androidx.compose.runtime.rememberUpdatedState(videoId)
+    var pulse by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) {
+            pulse = 0f
+            return@LaunchedEffect
+        }
+        var lastNanos = -1L
+        while (true) {
+            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now ->
+                if (lastNanos < 0L) lastNanos = now
+                val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                lastNanos = now
+                val id = currentVideoId
+                val raw =
+                    if (!id.isNullOrBlank()) {
+                        player.bassPulse(id, playhead.value).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                // Instant kick-drum attack, smooth natural exponential decay.
+                pulse = kotlin.math.max(raw, pulse * kotlin.math.exp(-dt / 0.14f))
+            }
+        }
+    }
+    return pulse
+}
+
+/**
  * Smooth continuous vinyl rotation angle (degrees) driven by frame time.
- * Pauses cleanly at its exact current angle when [isPlaying] becomes false and resumes smoothly.
+ * Pauses cleanly at its exact current angle when [isPlaying] becomes false and gently surges on bass beats.
  */
 @Composable
 fun rememberSvaraSpinAngle(
     isPlaying: Boolean,
+    bassPulse: Float = 0f,
     degreesPerSecond: Float = 16f,
 ): Float {
     var angle by remember { mutableStateOf(0f) }
+    val latestPulse by androidx.compose.runtime.rememberUpdatedState(bassPulse)
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
         var lastNanos = androidx.compose.runtime.withFrameNanos { it }
@@ -666,7 +714,8 @@ fun rememberSvaraSpinAngle(
             val now = androidx.compose.runtime.withFrameNanos { it }
             val dtSec = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
             lastNanos = now
-            angle = (angle + degreesPerSecond * dtSec) % 360f
+            val speed = degreesPerSecond + 28f * latestPulse
+            angle = (angle + speed * dtSec) % 360f
         }
     }
     return angle
@@ -674,11 +723,12 @@ fun rememberSvaraSpinAngle(
 
 /**
  * Animated circular crimson vinyl halo & radial equalizer ring drawn around the spinning song thumbnail.
- * Pulses and orbits dynamically when [isPlaying] is true and settles gracefully when paused.
+ * Reacts dynamically to real song bass beats via [bassPulse] (0f..1f) and settles gracefully when paused.
  */
 @Composable
 fun SvaraVinylDiscRing(
     isPlaying: Boolean,
+    bassPulse: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     val activity by androidx.compose.animation.core.animateFloatAsState(
@@ -707,7 +757,7 @@ fun SvaraVinylDiscRing(
             ),
         label = "arcSpin",
     )
-    val pulse by transition.animateFloat(
+    val breath by transition.animateFloat(
         initialValue = 0.78f,
         targetValue = 1.0f,
         animationSpec =
@@ -722,40 +772,54 @@ fun SvaraVinylDiscRing(
         val minDim = size.minDimension
         if (minDim <= 0f) return@Canvas
         val center = Offset(size.width / 2f, size.height / 2f)
-        // Base disc radius sits inside the outer equalizer & halo area.
-        val discRadius = minDim * 0.405f
-        val maxBarLen = minDim * 0.085f
+        val beat = bassPulse.coerceIn(0f, 1f)
+        val discRadius = minDim * (0.405f + 0.022f * beat)
+        val maxBarLen = minDim * 0.095f
 
-        // 1. Soft pulsing crimson radial aura behind the spinning disc
+        // 1. Beat-reactive pulsing crimson radial aura behind the spinning disc
+        val auraRadius = minDim * (0.48f + 0.045f * beat)
         drawCircle(
             brush =
                 Brush.radialGradient(
                     colors =
                         listOf(
-                            SvaraColors.CrimsonPrimary.copy(alpha = 0.42f * activity * pulse),
-                            SvaraColors.CrimsonDeep.copy(alpha = 0.22f * activity),
+                            SvaraColors.CrimsonBright.copy(alpha = (0.34f + 0.42f * beat) * activity * breath),
+                            SvaraColors.CrimsonPrimary.copy(alpha = (0.20f + 0.28f * beat) * activity),
                             Color.Transparent,
                         ),
                     center = center,
-                    radius = minDim * 0.50f,
+                    radius = auraRadius,
                 ),
-            radius = minDim * 0.50f,
+            radius = auraRadius,
             center = center,
         )
 
-        // 2. 64 orbiting radial neon crimson equalizer bars around the circle
+        // 2. Subtle expanding shockwave ring triggered on heavy bass kicks
+        if (isPlaying && beat > 0.25f) {
+            val shockAlpha = ((beat - 0.25f) / 0.75f).coerceIn(0f, 1f) * 0.48f
+            val shockRadius = discRadius + minDim * (0.025f + 0.068f * beat)
+            drawCircle(
+                color = SvaraColors.CrimsonBright.copy(alpha = shockAlpha),
+                radius = shockRadius,
+                center = center,
+                style = Stroke(width = 2.0f + 1.8f * beat),
+            )
+        }
+
+        // 3. 64 orbiting radial neon crimson equalizer bars punching outward with the beat
         val barCount = 64
-        val barWidth = (minDim * 0.0085f).coerceAtLeast(2.2f)
+        val barWidth = (minDim * (0.0082f + 0.0025f * beat)).coerceAtLeast(2.2f)
         val innerR = discRadius + minDim * 0.012f
+        val beatGain = 0.30f + 1.35f * beat
         for (i in 0 until barCount) {
             val theta = (i.toFloat() / barCount) * (2.0 * PI)
             val cosT = cos(theta).toFloat()
             val sinT = sin(theta).toFloat()
-            val wave =
-                0.25f +
-                    0.45f * abs(sin(theta * 3.0 + phase * 2.5)).toFloat() +
-                    0.30f * abs(cos(theta * 5.0 - phase * 1.8)).toFloat()
-            val barLen = (maxBarLen * wave * activity).coerceAtLeast(minDim * 0.008f)
+            val ripple =
+                0.22f +
+                    0.46f * abs(sin(theta * 3.0 + phase * 2.5)).toFloat() +
+                    0.32f * abs(cos(theta * 5.0 - phase * 1.8)).toFloat()
+            val barLen = (maxBarLen * ripple * beatGain * activity).coerceIn(minDim * 0.008f, minDim * 0.115f)
             val start = Offset(center.x + cosT * innerR, center.y + sinT * innerR)
             val end = Offset(center.x + cosT * (innerR + barLen), center.y + sinT * (innerR + barLen))
             drawLine(
@@ -763,8 +827,9 @@ fun SvaraVinylDiscRing(
                     Brush.linearGradient(
                         colors =
                             listOf(
-                                SvaraColors.CrimsonPrimary.copy(alpha = 0.55f + 0.40f * activity),
-                                SvaraColors.CrimsonBright.copy(alpha = 0.35f + 0.60f * activity),
+                                SvaraColors.CrimsonPrimary.copy(alpha = (0.55f + 0.42f * activity).coerceAtMost(1f)),
+                                (if (beat > 0.55f) Color(0xFFFF8A92) else SvaraColors.CrimsonBright)
+                                    .copy(alpha = (0.40f + 0.58f * activity).coerceAtMost(1f)),
                             ),
                         start = start,
                         end = end,
@@ -776,49 +841,49 @@ fun SvaraVinylDiscRing(
             )
         }
 
-        // 3. Outer subtle dashed/continuous glowing rim ring
+        // 4. Outer glowing rim ring reacting to bass energy
         val rimRadius = discRadius + minDim * 0.007f
         drawCircle(
-            color = SvaraColors.CrimsonPrimary.copy(alpha = 0.38f + 0.25f * pulse * activity),
+            color = SvaraColors.CrimsonPrimary.copy(alpha = (0.35f + 0.48f * beat * activity).coerceAtMost(1f)),
             radius = rimRadius,
             center = center,
-            style = Stroke(width = 2.2f),
+            style = Stroke(width = 2.0f + 2.0f * beat),
         )
 
-        // 4. Dual counter-rotating glowing energy arcs around the disc rim
-        val arcBoxRadius = discRadius + minDim * 0.007f
-        val arcTopLeft = Offset(center.x - arcBoxRadius, center.y - arcBoxRadius)
-        val arcSize = Size(arcBoxRadius * 2f, arcBoxRadius * 2f)
+        // 5. Dual counter-rotating glowing energy arcs flaring on every kick
+        val arcTopLeft = Offset(center.x - rimRadius, center.y - rimRadius)
+        val arcSize = Size(rimRadius * 2f, rimRadius * 2f)
         val spinAngle = if (isPlaying) arcSpin else 0f
 
         drawArc(
-            color = SvaraColors.CrimsonBright.copy(alpha = 0.85f * activity + 0.12f),
+            color = SvaraColors.CrimsonBright.copy(alpha = (0.72f + 0.28f * beat) * activity + 0.12f),
             startAngle = spinAngle,
-            sweepAngle = 72f,
+            sweepAngle = 72f + 28f * beat,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
-            style = Stroke(width = 4f, cap = StrokeCap.Round),
+            style = Stroke(width = 3.8f + 1.8f * beat, cap = StrokeCap.Round),
         )
         drawArc(
-            color = Color.White.copy(alpha = 0.55f * activity),
+            color = Color.White.copy(alpha = (0.42f + 0.48f * beat) * activity),
             startAngle = spinAngle + 180f,
-            sweepAngle = 44f,
+            sweepAngle = 44f + 22f * beat,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
-            style = Stroke(width = 3f, cap = StrokeCap.Round),
+            style = Stroke(width = 2.8f + 1.2f * beat, cap = StrokeCap.Round),
         )
         drawArc(
-            color = SvaraColors.CrimsonPrimary.copy(alpha = 0.65f * activity),
+            color = SvaraColors.CrimsonPrimary.copy(alpha = (0.55f + 0.35f * beat) * activity),
             startAngle = -spinAngle * 0.7f + 90f,
-            sweepAngle = 56f,
+            sweepAngle = 56f + 18f * beat,
             useCenter = false,
             topLeft = arcTopLeft,
             size = arcSize,
-            style = Stroke(width = 2.6f, cap = StrokeCap.Round),
+            style = Stroke(width = 2.4f + 1.0f * beat, cap = StrokeCap.Round),
         )
     }
 }
+
 
 
