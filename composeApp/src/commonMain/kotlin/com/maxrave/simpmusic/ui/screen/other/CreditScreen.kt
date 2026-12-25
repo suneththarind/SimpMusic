@@ -20,6 +20,7 @@
 package com.maxrave.simpmusic.ui.screen.other
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.MarqueeAnimationMode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -101,14 +102,19 @@ fun CreditScreen(
     ) {
         Spacer(modifier = Modifier.height(30.dp))
 
-        // App icon
+        // App icon with SVARA glowing crimson rim
         Image(
             painter = painterResource(Res.drawable.app_icon),
-            contentDescription = "App Icon",
+            contentDescription = "SVARA Icon",
             modifier =
                 Modifier
                     .size(150.dp)
-                    .clip(CircleShape),
+                    .clip(CircleShape)
+                    .border(
+                        width = 2.5.dp,
+                        color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.75f),
+                        shape = CircleShape,
+                    ),
         )
 
         Spacer(modifier = Modifier.height(30.dp))
@@ -117,7 +123,8 @@ fun CreditScreen(
         Text(
             text = stringResource(Res.string.app_name),
             style = typo().titleLarge,
-            fontSize = scaledSp(22),
+            fontSize = scaledSp(24),
+            letterSpacing = androidx.compose.ui.unit.TextUnit(4f, androidx.compose.ui.unit.TextUnitType.Sp),
         )
 
         // Version
@@ -127,14 +134,17 @@ fun CreditScreen(
             fontSize = scaledSp(13),
         )
 
-        // Developer - clickable, opens dev blog
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Author - clickable, opens SVARA GitHub repo
         Text(
             text = stringResource(Res.string.maxrave_dev),
             style = typo().bodyMedium,
+            color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonBright,
             textDecoration = TextDecoration.Underline,
             modifier =
                 Modifier.clickable {
-                    openUrl("https://maxrave.dev")
+                    openUrl("https://github.com/suneththarind/SimpMusic")
                 },
         )
 

@@ -66,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -131,6 +132,8 @@ import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreen
 import com.maxrave.simpmusic.ui.screen.player.NowPlayingScreenContent
 import com.maxrave.simpmusic.ui.theme.AppTheme
 import com.maxrave.simpmusic.ui.theme.ForceDarkContent
+import com.maxrave.simpmusic.ui.theme.SvaraAmbientBackground
+import com.maxrave.simpmusic.ui.theme.SvaraSplashScreen
 import com.maxrave.simpmusic.ui.theme.TextSize
 import com.maxrave.simpmusic.ui.theme.desktopPanelDark
 import com.maxrave.simpmusic.ui.theme.desktopWindowDark
@@ -632,22 +635,33 @@ fun App(
         // On Desktop the page is the panel: its colour is painted outside the recorded layer, and
         // colorScheme.background carries the seed's hue, which the glass's saturation boost brings out.
         val backdrop = rememberBackdrop(if (isDesktopShell) desktopPanel else MaterialTheme.colorScheme.background)
-        Scaffold(
-            // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
-            // layers of their own, so a press inside one (closing the update dialog, say) does not count.
-            modifier =
-                Modifier.pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (!userStarted) {
-                            val type = awaitPointerEvent(PointerEventPass.Initial).type
-                            if (type == PointerEventType.Press || type == PointerEventType.Scroll) {
-                                userStarted = true
+        var showSvaraSplash by rememberSaveable { mutableStateOf(true) }
+        val useSvaraWaveBg =
+            !isDesktopShell && !isLightScheme && themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (useSvaraWaveBg) {
+                SvaraAmbientBackground(modifier = Modifier.fillMaxSize())
+            }
+            Scaffold(
+                // Watches for userStarted without consuming anything. Dialogs and sheets are windows or
+                // layers of their own, so a press inside one (closing the update dialog, say) does not count.
+                modifier =
+                    Modifier.pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (!userStarted) {
+                                val type = awaitPointerEvent(PointerEventPass.Initial).type
+                                if (type == PointerEventType.Press || type == PointerEventType.Scroll) {
+                                    userStarted = true
+                                }
                             }
                         }
-                    }
-                },
-            containerColor =
-                if (isDesktopShell) desktopWindow else MaterialTheme.colorScheme.background,
+                    },
+                containerColor =
+                    when {
+                        isDesktopShell -> desktopWindow
+                        useSvaraWaveBg -> Color.Transparent
+                        else -> MaterialTheme.colorScheme.background
+                    },
             bottomBar = {
                 if (!isTablet) {
                     AnimatedVisibility(
@@ -1269,6 +1283,12 @@ fun App(
                     )
                 }
             },
-        )
+            )
+            if (showSvaraSplash) {
+                SvaraSplashScreen(
+                    onFinished = { showSvaraSplash = false },
+                )
+            }
+        }
     }
 }

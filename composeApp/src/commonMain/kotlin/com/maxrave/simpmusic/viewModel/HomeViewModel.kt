@@ -152,6 +152,10 @@ class HomeViewModel(
             }
         }
         viewModelScope.launch {
+            if (dataStoreManager.getString("svara_default_region_lk").first() != "true") {
+                dataStoreManager.setLocation("LK")
+                dataStoreManager.putString("svara_default_region_lk", "true")
+            }
             regionCodeChart.value = dataStoreManager.chartKey.first()
             exploreChart(regionCodeChart.value ?: "ZZ")
             language = dataStoreManager.getString(SELECTED_LANGUAGE).first()

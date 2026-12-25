@@ -24,8 +24,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -211,7 +212,17 @@ internal fun FlatTabBar(
                 .width(fullWidth)
                 // Also what cuts the full-width tabs down to the surface while the bar is folding.
                 .clip(RoundedCornerShape(FlatBarHeight / 2))
-                .background(capsuleColor),
+                .background(capsuleColor)
+                .border(
+                    width = 1.dp,
+                    color =
+                        if (com.maxrave.simpmusic.ui.theme.LocalIsDarkTheme.current) {
+                            com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonBorder
+                        } else {
+                            Color.Transparent
+                        },
+                    shape = RoundedCornerShape(FlatBarHeight / 2),
+                ),
         contentAlignment = Alignment.CenterStart,
     ) {
         Box(Modifier.matchParentSize().unfoldingTabs(fullWidth, clipShape = null)) {

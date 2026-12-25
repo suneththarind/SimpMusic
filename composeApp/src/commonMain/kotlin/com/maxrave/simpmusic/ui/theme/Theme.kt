@@ -166,6 +166,7 @@ fun AppTheme(
         }
     // Light pins the neutrals to a neutral-grey ramp (the seed otherwise tints them warm/cream);
     // dark keeps the generated neutrals as they are.
+    val isSvaraDefault = themeColorSource == DataStoreManager.THEME_COLOR_DEFAULT
     val colorScheme =
         wallpaperScheme
             ?: rememberDynamicColorScheme(
@@ -174,7 +175,14 @@ fun AppTheme(
                 // AMOLED theme: MaterialKolor pins background/surface to #000 and onBackground/onSurface to #FFF.
                 isAmoled = isAmoled,
                 style = PaletteStyle.TonalSpot,
-                modifyColorScheme = { cs -> if (isDark) cs else cs.withNeutralLightSurfaces() },
+                modifyColorScheme = { cs ->
+                    when {
+                        isDark && isSvaraDefault -> cs.withSvaraDarkSurfaces(isAmoled)
+                        !isDark && isSvaraDefault -> cs.withNeutralLightSurfaces().withSvaraLightAccents()
+                        isDark -> cs
+                        else -> cs.withNeutralLightSurfaces()
+                    }
+                },
             )
     // Immersive screens stay dark even at light theme (see [ForceDarkContent]). Resolve their scheme
     // once here instead of letting every such subtree build a palette of its own.
@@ -186,6 +194,7 @@ fun AppTheme(
                 seedColor = seedColor,
                 isDark = true,
                 style = PaletteStyle.TonalSpot,
+                modifyColorScheme = { cs -> if (isSvaraDefault) cs.withSvaraDarkSurfaces(false) else cs },
             )
         }
     SystemBarAppearanceEffect(isDark)
