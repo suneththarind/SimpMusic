@@ -477,28 +477,12 @@ fun HomeScreen(
         }
     }
     LaunchedEffect(openAppTime, shareLyricsPermissions) {
-        Logger.w("HomeScreen", "openAppTime: $openAppTime, shareLyricsPermissions: $shareLyricsPermissions")
-        if (openAppTime >= 10 && openAppTime % 10 == 0 && openAppTime <= 50) {
-            showReviewDialog = true
-        } else if ((openAppTime == 1 || openAppTime % 15 == 0) && openAppTime <= 60 && !shareLyricsPermissions) {
-            showRequestShareLyricsPermissions = true
-        } else if (openAppTime == 5) {
-            // Blog promo: one-shot after 5 app opens, bump key suffix to re-promote later
-            if (sharedViewModel.getString(BLOG_PROMO_KEY) != "true") {
-                showBlogPromoDialog = true
-            }
-        } else if (openAppTime % 10 == 6 &&
-            openAppTime <= 46 &&
-            sharedViewModel.getString(FOOTGUNS_STAR_KEY) != "true"
-        ) {
-            // kotlin-footguns star prompt: 6, 16, 26, 36, 46 - one open after each review milestone,
-            // and clear of the share-lyrics (15, 45) and blog-promo (5) milestones
-            showFootgunsDialog = true
-        } else {
-            showReviewDialog = false
-            showFootgunsDialog = false
-            showRequestShareLyricsPermissions = false
-        }
+        // Disabled for SVARA: upstream review, blog promo, footguns star, and share-lyrics
+        // popups interrupted the launch splash animation and showed unrelated upstream notices.
+        showReviewDialog = false
+        showBlogPromoDialog = false
+        showFootgunsDialog = false
+        showRequestShareLyricsPermissions = false
     }
 
     val shouldStartPaginate =
@@ -605,7 +589,9 @@ fun HomeScreen(
     // first banner this version has not shown yet.
     var promoDecisionDone by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        // Home's tooltips wait until this decision is over, and for the banner it picks.
+        // Disabled for SVARA: skip upstream launch promo banners on Home.
+        promoLaunchDecided = true
+        return@LaunchedEffect
         try {
             if (promoLaunchDecided) return@LaunchedEffect
             // Marked at the start, not the end: leaving Home cancels this for good (by then the user is

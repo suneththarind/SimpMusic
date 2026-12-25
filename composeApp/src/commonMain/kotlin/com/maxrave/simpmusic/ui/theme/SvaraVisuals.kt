@@ -431,6 +431,8 @@ fun SvaraSplashScreen(
         label = "haloPulse",
     )
 
+    var canSkip by remember { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
         launch { iconAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
         launch {
@@ -446,7 +448,9 @@ fun SvaraSplashScreen(
         launch { titleOffsetY.animateTo(0f, tween(560, easing = FastOutSlowInEasing)) }
         delay(260)
         launch { taglineAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing)) }
-        delay(1_250)
+        delay(500)
+        canSkip = true
+        delay(1_100)
         dismissed = true
     }
 
@@ -467,7 +471,7 @@ fun SvaraSplashScreen(
                 }.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { dismissed = true },
+                    onClick = { if (canSkip) dismissed = true },
                 ),
     ) {
 
@@ -644,3 +648,108 @@ private suspend fun launchExit(
     exitScale.snapTo(1.06f)
     onFinished()
 }
+
+/**
+ * Live music-playing neon crimson equalizer & energy glow shown along the bottom edge of Now Playing.
+ * Smoothly ramps up while [isPlaying] is true and settles into a calm breathing hairline when paused.
+ * Pure Canvas with no pointer input so it never intercepts player controls or lyrics.
+ */
+@Composable
+fun SvaraNowPlayingVisualizer(
+    isPlaying: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val activity by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.12f,
+        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        label = "visualizerActivity",
+    )
+    val transition = rememberInfiniteTransition(label = "svaraNowPlayingViz")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 2_800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "vizPhase",
+    )
+    val glowPulse by transition.animateFloat(
+        initialValue = 0.7f,
+        targetValue = 1f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 1_200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "vizGlow",
+    )
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        // Soft ambient crimson stage glow rising from the bottom
+        drawRect(
+            brush =
+                Brush.verticalGradient(
+                    colors =
+                        listOf(
+                            Color.Transparent,
+                            SvaraColors.CrimsonPrimary.copy(alpha = 0.18f * activity * glowPulse),
+                            SvaraColors.CrimsonDeep.copy(alpha = 0.28f * activity),
+                        ),
+                ),
+        )
+
+        // Dancing crimson spectrum bars across full width (taller toward the sides, clean dip in center)
+        val barCount = 44
+        val slot = w / barCount
+        val barW = (slot * 0.48f).coerceAtLeast(2f)
+        for (i in 0 until barCount) {
+            val nx = (i.toFloat() / (barCount - 1)) * 2f - 1f
+            val sideEnvelope = (0.30f + 0.70f * abs(sin(nx * PI * 0.85))).toFloat()
+            val harmonic =
+                0.28f +
+                    0.42f * abs(sin(phase * 3f + i * 0.58f)).toFloat() +
+                    0.30f * abs(cos(phase * 2f - i * 0.91f)).toFloat()
+            val barH = (h * 0.82f * sideEnvelope * harmonic * activity).coerceAtLeast(2.5f)
+            val x = i * slot + (slot - barW) / 2f
+            drawRoundRect(
+                brush =
+                    Brush.verticalGradient(
+                        colors =
+                            listOf(
+                                SvaraColors.CrimsonBright.copy(alpha = 0.90f * activity + 0.15f),
+                                SvaraColors.CrimsonPrimary.copy(alpha = 0.62f * activity + 0.10f),
+                                SvaraColors.CrimsonDeep.copy(alpha = 0.18f),
+                            ),
+                        startY = h - barH,
+                        endY = h,
+                    ),
+                topLeft = Offset(x, h - barH),
+                size = Size(barW, barH),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+            )
+        }
+
+        // Subtle glowing crimson floor line
+        drawLine(
+            brush =
+                Brush.horizontalGradient(
+                    colors =
+                        listOf(
+                            Color.Transparent,
+                            SvaraColors.CrimsonBright.copy(alpha = 0.55f * glowPulse * activity + 0.12f),
+                            Color.Transparent,
+                        ),
+                ),
+            start = Offset(0f, h - 1.5f),
+            end = Offset(w, h - 1.5f),
+            strokeWidth = 3f,
+        )
+    }
+}
+

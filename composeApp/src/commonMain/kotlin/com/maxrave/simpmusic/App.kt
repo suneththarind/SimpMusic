@@ -535,13 +535,9 @@ fun App(
     }
 
     LaunchedEffect(updateData) {
-        val response = updateData ?: return@LaunchedEffect
-        // Only a NEWER release is offered. This used to compare the tags for inequality, which told a
-        // build ahead of the latest release (dev, beta) to "update" back down to it, and told every
-        // F-Droid-channel user to update on each launch: that channel's tag carries no leading "v".
-        if (viewModel.showedUpdateDialog && VersionManager.isBehind(response.tagName)) {
-            shouldShowUpdateDialog = true
-        }
+        // Disabled for SVARA: upstream GitHub release tags (e.g. SimpMusic v2.9.0) are higher than
+        // SVARA's v1.0.x versioning and popped up an update AlertDialog right over the launch splash.
+        shouldShowUpdateDialog = false
     }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -1200,7 +1196,7 @@ fun App(
                     )
                 }
 
-                if (showNotificationPermissionDialog || showDesktopNotificationPermissionDialog) {
+                if (!showSvaraSplash && (showNotificationPermissionDialog || showDesktopNotificationPermissionDialog)) {
                     var doNotShowAgain by remember { mutableStateOf(false) }
                     val dismissPermissionDialog = {
                         if (showDesktopNotificationPermissionDialog) {
