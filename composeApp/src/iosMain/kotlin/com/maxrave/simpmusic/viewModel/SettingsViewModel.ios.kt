@@ -104,7 +104,7 @@ private fun sizeOf(path: Path): Long =
     }.getOrDefault(0L)
 
 actual suspend fun readPickedFile(uri: Uri): ByteArray = withContext(Dispatchers.IO) { fs.read(path(uri)) { readByteArray() } }
-actual fun getPackageName(): String = "com.maxrave.simpmusic"
+actual fun getPackageName(): String = "com.svara.music"
 actual fun getFileDir(): String = fileDir()
 actual fun changeLanguageNative(code: String) {
     NSUserDefaults.standardUserDefaults.setObject(listOf(code), forKey = "AppleLanguages")

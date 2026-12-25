@@ -1,4 +1,4 @@
-Not a simple music player, it's SimpMusic
+Not a simple music player, it's SVARA
 
 <br><b>Features:</b>
 
@@ -11,9 +11,11 @@ Not a simple music player, it's SimpMusic
 - AI song suggestions
 - Notifications from followed artists
 - Caching and offline playback support
-- Synced lyrics from SimpMusic Lyrics, LRCLIB, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*)
+- Synced lyrics from SVARA Lyrics, LRCLIB, Spotify (require login) and YouTube Transcript - AI lyrics translation (BETA) (\*)
 - Personalize data (\**) and multi-YouTube-account support
 - Supports SponsorBlock and Return YouTube Dislike
 - Sleep Timer
 - Android Auto with online content
 - And many more!
+
+Based on SimpMusic by maxrave-dev - https://github.com/maxrave-dev/SimpMusic

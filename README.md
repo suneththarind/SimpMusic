@@ -1,7 +1,8 @@
 <div align="center"> <img src="https://raw.githubusercontent.com/maxrave-dev/SimpMusic/dev/fastlane/metadata/android/en-US/images/featureGraphic.png"> 
-<h1>SimpMusic</h1> A FOSS YouTube Music client for Android, iOS and Desktop with many features from<br>Spotify, SponsorBlock, ReturnYouTubeDislike using Compose Multiplatform to develop.  
+<h1>SVARA</h1> A FOSS YouTube Music client for Android, iOS and Desktop with many features from<br>Spotify, SponsorBlock, ReturnYouTubeDislike using Compose Multiplatform to develop.  
 <br> 
-<h3>SimpMusic is now available on iOS</h3>  
+<h3>SVARA is now available on iOS</h3>  
+<sub>Based on SimpMusic by maxrave-dev - <a href="https://github.com/maxrave-dev/SimpMusic">https://github.com/maxrave-dev/SimpMusic</a> (GPLv3 with Section 7 additional terms)</sub>
 <br>  
 <a href="https://github.com/maxrave-dev/SimpMusic/releases"><img src="https://img.shields.io/github/v/release/maxrave-dev/SimpMusic"></a> <a href="https://github.com/maxrave-dev/SimpMusic/releases"><img src="https://img.shields.io/github/downloads/maxrave-dev/SimpMusic/total"></a> <br> <br> <a href="https://trendshift.io/repositories/13482" target="_blank"><img src="https://trendshift.io/api/badge/repositories/13482" alt="maxrave-dev%2FSimpMusic | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>  
 <br>  

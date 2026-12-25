@@ -115,7 +115,7 @@ private fun initializeIosApp() {
 private fun startIosKoin() {
     startKoin {
         loadAllModules(AppIdentity(
-            applicationId = "com.maxrave.simpmusic",
+            applicationId = "com.svara.music",
             versionName = BuildKonfig.versionName,
             platform = "iOS " + UIDevice.currentDevice.systemVersion,
             // A Debug framework reads remote-config-dev.json and the _dev keys, like an Android debug build.

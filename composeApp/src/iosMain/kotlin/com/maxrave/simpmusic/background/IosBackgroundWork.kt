@@ -299,7 +299,7 @@ object IosBackgroundWork {
         val commonRepository = getKoin().get<CommonRepository>()
         val xml =
             HttpClient(getEngine()).use { client ->
-                client.get(FEED_URL) { header("User-Agent", "SimpMusic") }.bodyAsText()
+                client.get(FEED_URL) { header("User-Agent", "SVARA") }.bodyAsText()
             }
         val nowMillis = nowMs()
         val seenSlugs = HashSet<String>()
@@ -377,7 +377,7 @@ object IosBackgroundWork {
         val formatter = NSDateFormatter()
         formatter.locale = NSLocale(localeIdentifier = "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd_HHmmss"
-        val file = "$folder/simpmusic_backup_${formatter.stringFromDate(NSDate())}.zip"
+        val file = "$folder/svara_backup_${formatter.stringFromDate(NSDate())}.zip"
         writeBackupZip(
             koin.get<CommonRepository>(),
             Uri.parse(NSURL.fileURLWithPath(file).absoluteString ?: return),
@@ -387,7 +387,7 @@ object IosBackgroundWork {
         val backups =
             (NSFileManager.defaultManager.contentsOfDirectoryAtPath(folder, null) ?: emptyList<Any?>())
                 .filterIsInstance<String>()
-                .filter { it.startsWith("simpmusic_backup_") && it.endsWith(".zip") }
+                .filter { it.startsWith("svara_backup_") && it.endsWith(".zip") }
                 .sortedDescending()
         if (maxFiles > 0) backups.drop(maxFiles).forEach { NSFileManager.defaultManager.removeItemAtPath("$folder/$it", null) }
         dataStore.setAutoBackupLastTime(now)

@@ -295,7 +295,10 @@ class MainActivity : AppCompatActivity() {
         }
         viewModel.getLocation()
 
-        if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
+        // Modified for SVARA: upstream checkOfficialBuild locks out any applicationId outside
+        // Config.OFFICIAL_PACKAGE_NAMES (SimpMusic). Disabled because SVARA is a rebranded fork
+        // using its own applicationId, name, and icon as required by GPLv3 Section 7(c).
+        // if (!BuildConfig.DEBUG) viewModel.checkOfficialBuild(packageName, signingCertSha256())
         setContent {
             App(viewModel)
         }

@@ -118,7 +118,7 @@ class RssFeedNotifyWork(
                 socketTimeoutMillis = 15_000
             }
         }.use { client ->
-            client.get(urlStr) { header(HttpHeaders.UserAgent, "SimpMusic") }.bodyAsText()
+            client.get(urlStr) { header(HttpHeaders.UserAgent, "SVARA") }.bodyAsText()
         }
 
     private fun parseRss(xml: String): List<RssItem> {

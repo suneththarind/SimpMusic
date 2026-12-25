@@ -180,7 +180,7 @@ fun main() {
     configLastfm(services.getProperty("LASTFM_API_KEY", ""), services.getProperty("LASTFM_SECRET", ""))
     val identity =
         AppIdentity(
-            applicationId = "com.maxrave.simpmusic",
+            applicationId = "com.svara.music",
             versionName = Class.forName(MAIN_CLASS).getPackage().implementationVersion ?: "dev",
             platform = "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
             isDevBuild = System.getProperty("simpmusic.dev") == "true",
