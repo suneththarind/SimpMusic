@@ -650,106 +650,175 @@ private suspend fun launchExit(
 }
 
 /**
- * Live music-playing neon crimson equalizer & energy glow shown along the bottom edge of Now Playing.
- * Smoothly ramps up while [isPlaying] is true and settles into a calm breathing hairline when paused.
- * Pure Canvas with no pointer input so it never intercepts player controls or lyrics.
+ * Smooth continuous vinyl rotation angle (degrees) driven by frame time.
+ * Pauses cleanly at its exact current angle when [isPlaying] becomes false and resumes smoothly.
  */
 @Composable
-fun SvaraNowPlayingVisualizer(
+fun rememberSvaraSpinAngle(
+    isPlaying: Boolean,
+    degreesPerSecond: Float = 16f,
+): Float {
+    var angle by remember { mutableStateOf(0f) }
+    LaunchedEffect(isPlaying) {
+        if (!isPlaying) return@LaunchedEffect
+        var lastNanos = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            val now = androidx.compose.runtime.withFrameNanos { it }
+            val dtSec = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+            lastNanos = now
+            angle = (angle + degreesPerSecond * dtSec) % 360f
+        }
+    }
+    return angle
+}
+
+/**
+ * Animated circular crimson vinyl halo & radial equalizer ring drawn around the spinning song thumbnail.
+ * Pulses and orbits dynamically when [isPlaying] is true and settles gracefully when paused.
+ */
+@Composable
+fun SvaraVinylDiscRing(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val activity by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.12f,
+        targetValue = if (isPlaying) 1f else 0.18f,
         animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
-        label = "visualizerActivity",
+        label = "vinylActivity",
     )
-    val transition = rememberInfiniteTransition(label = "svaraNowPlayingViz")
+    val transition = rememberInfiniteTransition(label = "svaraVinylRing")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
         animationSpec =
             infiniteRepeatable(
-                animation = tween(durationMillis = 2_800, easing = LinearEasing),
+                animation = tween(durationMillis = 3_600, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
-        label = "vizPhase",
+        label = "vinylPhase",
     )
-    val glowPulse by transition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1f,
+    val arcSpin by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
         animationSpec =
             infiniteRepeatable(
-                animation = tween(durationMillis = 1_200, easing = FastOutSlowInEasing),
+                animation = tween(durationMillis = 6_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+        label = "arcSpin",
+    )
+    val pulse by transition.animateFloat(
+        initialValue = 0.78f,
+        targetValue = 1.0f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 1_100, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
-        label = "vizGlow",
+        label = "vinylPulse",
     )
 
     Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
+        val minDim = size.minDimension
+        if (minDim <= 0f) return@Canvas
+        val center = Offset(size.width / 2f, size.height / 2f)
+        // Base disc radius sits inside the outer equalizer & halo area.
+        val discRadius = minDim * 0.405f
+        val maxBarLen = minDim * 0.085f
 
-        // Soft ambient crimson stage glow rising from the bottom
-        drawRect(
+        // 1. Soft pulsing crimson radial aura behind the spinning disc
+        drawCircle(
             brush =
-                Brush.verticalGradient(
+                Brush.radialGradient(
                     colors =
                         listOf(
+                            SvaraColors.CrimsonPrimary.copy(alpha = 0.42f * activity * pulse),
+                            SvaraColors.CrimsonDeep.copy(alpha = 0.22f * activity),
                             Color.Transparent,
-                            SvaraColors.CrimsonPrimary.copy(alpha = 0.18f * activity * glowPulse),
-                            SvaraColors.CrimsonDeep.copy(alpha = 0.28f * activity),
                         ),
+                    center = center,
+                    radius = minDim * 0.50f,
                 ),
+            radius = minDim * 0.50f,
+            center = center,
         )
 
-        // Dancing crimson spectrum bars across full width (taller toward the sides, clean dip in center)
-        val barCount = 44
-        val slot = w / barCount
-        val barW = (slot * 0.48f).coerceAtLeast(2f)
+        // 2. 64 orbiting radial neon crimson equalizer bars around the circle
+        val barCount = 64
+        val barWidth = (minDim * 0.0085f).coerceAtLeast(2.2f)
+        val innerR = discRadius + minDim * 0.012f
         for (i in 0 until barCount) {
-            val nx = (i.toFloat() / (barCount - 1)) * 2f - 1f
-            val sideEnvelope = (0.30f + 0.70f * abs(sin(nx * PI * 0.85))).toFloat()
-            val harmonic =
-                0.28f +
-                    0.42f * abs(sin(phase * 3f + i * 0.58f)).toFloat() +
-                    0.30f * abs(cos(phase * 2f - i * 0.91f)).toFloat()
-            val barH = (h * 0.82f * sideEnvelope * harmonic * activity).coerceAtLeast(2.5f)
-            val x = i * slot + (slot - barW) / 2f
-            drawRoundRect(
+            val theta = (i.toFloat() / barCount) * (2.0 * PI)
+            val cosT = cos(theta).toFloat()
+            val sinT = sin(theta).toFloat()
+            val wave =
+                0.25f +
+                    0.45f * abs(sin(theta * 3.0 + phase * 2.5)).toFloat() +
+                    0.30f * abs(cos(theta * 5.0 - phase * 1.8)).toFloat()
+            val barLen = (maxBarLen * wave * activity).coerceAtLeast(minDim * 0.008f)
+            val start = Offset(center.x + cosT * innerR, center.y + sinT * innerR)
+            val end = Offset(center.x + cosT * (innerR + barLen), center.y + sinT * (innerR + barLen))
+            drawLine(
                 brush =
-                    Brush.verticalGradient(
+                    Brush.linearGradient(
                         colors =
                             listOf(
-                                SvaraColors.CrimsonBright.copy(alpha = 0.90f * activity + 0.15f),
-                                SvaraColors.CrimsonPrimary.copy(alpha = 0.62f * activity + 0.10f),
-                                SvaraColors.CrimsonDeep.copy(alpha = 0.18f),
+                                SvaraColors.CrimsonPrimary.copy(alpha = 0.55f + 0.40f * activity),
+                                SvaraColors.CrimsonBright.copy(alpha = 0.35f + 0.60f * activity),
                             ),
-                        startY = h - barH,
-                        endY = h,
+                        start = start,
+                        end = end,
                     ),
-                topLeft = Offset(x, h - barH),
-                size = Size(barW, barH),
-                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                start = start,
+                end = end,
+                strokeWidth = barWidth,
+                cap = StrokeCap.Round,
             )
         }
 
-        // Subtle glowing crimson floor line
-        drawLine(
-            brush =
-                Brush.horizontalGradient(
-                    colors =
-                        listOf(
-                            Color.Transparent,
-                            SvaraColors.CrimsonBright.copy(alpha = 0.55f * glowPulse * activity + 0.12f),
-                            Color.Transparent,
-                        ),
-                ),
-            start = Offset(0f, h - 1.5f),
-            end = Offset(w, h - 1.5f),
-            strokeWidth = 3f,
+        // 3. Outer subtle dashed/continuous glowing rim ring
+        val rimRadius = discRadius + minDim * 0.007f
+        drawCircle(
+            color = SvaraColors.CrimsonPrimary.copy(alpha = 0.38f + 0.25f * pulse * activity),
+            radius = rimRadius,
+            center = center,
+            style = Stroke(width = 2.2f),
+        )
+
+        // 4. Dual counter-rotating glowing energy arcs around the disc rim
+        val arcBoxRadius = discRadius + minDim * 0.007f
+        val arcTopLeft = Offset(center.x - arcBoxRadius, center.y - arcBoxRadius)
+        val arcSize = Size(arcBoxRadius * 2f, arcBoxRadius * 2f)
+        val spinAngle = if (isPlaying) arcSpin else 0f
+
+        drawArc(
+            color = SvaraColors.CrimsonBright.copy(alpha = 0.85f * activity + 0.12f),
+            startAngle = spinAngle,
+            sweepAngle = 72f,
+            useCenter = false,
+            topLeft = arcTopLeft,
+            size = arcSize,
+            style = Stroke(width = 4f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = Color.White.copy(alpha = 0.55f * activity),
+            startAngle = spinAngle + 180f,
+            sweepAngle = 44f,
+            useCenter = false,
+            topLeft = arcTopLeft,
+            size = arcSize,
+            style = Stroke(width = 3f, cap = StrokeCap.Round),
+        )
+        drawArc(
+            color = SvaraColors.CrimsonPrimary.copy(alpha = 0.65f * activity),
+            startAngle = -spinAngle * 0.7f + 90f,
+            sweepAngle = 56f,
+            useCenter = false,
+            topLeft = arcTopLeft,
+            size = arcSize,
+            style = Stroke(width = 2.6f, cap = StrokeCap.Round),
         )
     }
 }
+
 

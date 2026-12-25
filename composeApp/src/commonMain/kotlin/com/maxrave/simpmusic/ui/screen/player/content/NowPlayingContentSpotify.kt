@@ -65,9 +65,11 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -562,67 +564,121 @@ fun NowPlayingContentSpotify(
                                         var artworkUrl by remember(state.screenData.thumbnailURL) {
                                             mutableStateOf(state.screenData.thumbnailURL)
                                         }
+                                        val isAudioDisc = !(state.screenData.isVideo && state.shouldShowVideo)
+                                        val spinAngle =
+                                            com.maxrave.simpmusic.ui.theme.rememberSvaraSpinAngle(
+                                                isPlaying = state.controllerState.isPlaying && isAudioDisc,
+                                            )
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier =
                                                 Modifier
+                                                    .fillMaxSize()
                                                     .align(Alignment.Center)
-                                                    .background(Color.Transparent)
-                                                    .shadow(
-                                                        elevation = 3.dp,
-                                                        shape = ArtworkShape,
-                                                        spotColor =
-                                                            state.spotShadowColor.copy(
-                                                                alpha = 0.6f,
-                                                            ),
-                                                        ambientColor = Color.Transparent,
-                                                    ),
+                                                    .background(Color.Transparent),
                                         ) {
-                                            AsyncImage(
-                                                model =
-                                                    ImageRequest
-                                                        .Builder(LocalPlatformContext.current)
-                                                        .data(artworkUrl)
-                                                        .diskCachePolicy(CachePolicy.ENABLED)
-                                                        .diskCacheKey(artworkUrl + "BIGGER")
-                                                        .crossfade(550)
-                                                        .build(),
-                                                contentDescription = "",
-                                                onSuccess = {
-                                                    actions.onArtworkBitmap(
-                                                        it.result.image.toImageBitmap(),
-                                                    )
-                                                },
-                                                onError = {
-                                                    val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")
-                                                    if (fallback != null && fallback != artworkUrl) artworkUrl = fallback
-                                                },
-                                                contentScale = ContentScale.Crop,
-                                                placeholder = rememberHolderPainter(),
-                                                error = rememberHolderPainter(),
+                                            if (isAudioDisc) {
+                                                com.maxrave.simpmusic.ui.theme.SvaraVinylDiscRing(
+                                                    isPlaying = state.controllerState.isPlaying,
+                                                    modifier = Modifier.fillMaxSize(),
+                                                )
+                                            }
+                                            Box(
+                                                contentAlignment = Alignment.Center,
                                                 modifier =
                                                     Modifier
                                                         .align(Alignment.Center)
-                                                        .padding(3.dp)
                                                         .then(
-                                                            // Hidden while the video plays, but its box is what
-                                                            // the shadow above is cast from — so it takes the
-                                                            // video frame's shape, or a 16:9 shadow rings a
-                                                            // tall video.
-                                                            if (state.screenData.isVideo && state.shouldShowVideo) {
-                                                                Modifier.aspectRatio(state.videoAspectRatio)
-                                                            } else {
+                                                            if (isAudioDisc) {
                                                                 Modifier
-                                                                    .fillMaxWidth()
-                                                                    .aspectRatio(if (!state.screenData.isVideo) 1f else 16f / 9)
+                                                                    .fillMaxSize(0.79f)
+                                                                    .shadow(
+                                                                        elevation = 16.dp,
+                                                                        shape = CircleShape,
+                                                                        spotColor = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.65f),
+                                                                        ambientColor = Color.Transparent,
+                                                                    )
+                                                            } else {
+                                                                Modifier.shadow(
+                                                                    elevation = 3.dp,
+                                                                    shape = ArtworkShape,
+                                                                    spotColor = state.spotShadowColor.copy(alpha = 0.6f),
+                                                                    ambientColor = Color.Transparent,
+                                                                )
                                                             },
-                                                        ).background(Color.Transparent)
-                                                        .clip(
-                                                            ArtworkShape,
-                                                        ).alpha(
-                                                            if (!state.screenData.isVideo || !state.shouldShowVideo) 1f else 0f,
                                                         ),
-                                            )
+                                            ) {
+                                                AsyncImage(
+                                                    model =
+                                                        ImageRequest
+                                                            .Builder(LocalPlatformContext.current)
+                                                            .data(artworkUrl)
+                                                            .diskCachePolicy(CachePolicy.ENABLED)
+                                                            .diskCacheKey(artworkUrl + "BIGGER")
+                                                            .crossfade(550)
+                                                            .build(),
+                                                    contentDescription = "",
+                                                    onSuccess = {
+                                                        actions.onArtworkBitmap(
+                                                            it.result.image.toImageBitmap(),
+                                                        )
+                                                    },
+                                                    onError = {
+                                                        val fallback = artworkUrl?.replace("maxresdefault", "hqdefault")
+                                                        if (fallback != null && fallback != artworkUrl) artworkUrl = fallback
+                                                    },
+                                                    contentScale = ContentScale.Crop,
+                                                    placeholder = rememberHolderPainter(),
+                                                    error = rememberHolderPainter(),
+                                                    modifier =
+                                                        Modifier
+                                                            .align(Alignment.Center)
+                                                            .then(
+                                                                if (state.screenData.isVideo && state.shouldShowVideo) {
+                                                                    Modifier
+                                                                        .padding(3.dp)
+                                                                        .aspectRatio(state.videoAspectRatio)
+                                                                        .clip(ArtworkShape)
+                                                                        .alpha(0f)
+                                                                } else {
+                                                                    Modifier
+                                                                        .fillMaxSize()
+                                                                        .aspectRatio(1f)
+                                                                        .graphicsLayer { rotationZ = spinAngle }
+                                                                        .clip(CircleShape)
+                                                                        .border(
+                                                                            width = 2.dp,
+                                                                            color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.72f),
+                                                                            shape = CircleShape,
+                                                                        )
+                                                                },
+                                                            ),
+                                                )
+                                                if (isAudioDisc) {
+                                                    // Subtle sleek vinyl center spindle ring
+                                                    Box(
+                                                        modifier =
+                                                            Modifier
+                                                                .size(28.dp)
+                                                                .clip(CircleShape)
+                                                                .background(com.maxrave.simpmusic.ui.theme.SvaraColors.Obsidian.copy(alpha = 0.85f))
+                                                                .border(
+                                                                    width = 2.dp,
+                                                                    color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonBright.copy(alpha = 0.8f),
+                                                                    shape = CircleShape,
+                                                                ),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Box(
+                                                            modifier =
+                                                                Modifier
+                                                                    .size(8.dp)
+                                                                    .clip(CircleShape)
+                                                                    .background(com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary),
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
 
                                         // Inline video player (current page + isVideo + shouldShowVideo).
@@ -794,11 +850,12 @@ fun NowPlayingContentSpotify(
                                             modifier =
                                                 Modifier
                                                     .align(Alignment.Center)
+                                                    .fillMaxSize(0.79f)
                                                     .background(Color.Transparent)
                                                     .shadow(
-                                                        elevation = 3.dp,
-                                                        shape = ArtworkShape,
-                                                        spotColor = Color.Black.copy(alpha = 0.4f),
+                                                        elevation = 8.dp,
+                                                        shape = CircleShape,
+                                                        spotColor = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.45f),
                                                         ambientColor = Color.Transparent,
                                                     ),
                                         ) {
@@ -828,10 +885,14 @@ fun NowPlayingContentSpotify(
                                                 modifier =
                                                     Modifier
                                                         .align(Alignment.Center)
-                                                        .padding(3.dp)
-                                                        .fillMaxWidth()
+                                                        .fillMaxSize()
                                                         .aspectRatio(1f)
-                                                        .clip(ArtworkShape),
+                                                        .clip(CircleShape)
+                                                        .border(
+                                                            width = 2.dp,
+                                                            color = com.maxrave.simpmusic.ui.theme.SvaraColors.CrimsonPrimary.copy(alpha = 0.55f),
+                                                            shape = CircleShape,
+                                                        ),
                                             )
                                         }
                                     }

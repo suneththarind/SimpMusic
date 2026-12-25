@@ -1026,41 +1026,29 @@ fun NowPlayingScreenContent(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        when (nowPlayingStyle) {
-            DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
-                NowPlayingContentM3Expressive(
-                    state = state,
-                    actions = actions,
-                )
+    when (nowPlayingStyle) {
+        DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
+            NowPlayingContentM3Expressive(
+                state = state,
+                actions = actions,
+            )
 
-            DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC ->
-                NowPlayingContentAppleMusic(
-                    state = state,
-                    actions = actions,
-                )
+        DataStoreManager.NOW_PLAYING_STYLE_APPLE_MUSIC ->
+            NowPlayingContentAppleMusic(
+                state = state,
+                actions = actions,
+            )
 
-            DataStoreManager.NOW_PLAYING_STYLE_SOUNDCLOUD ->
-                NowPlayingContentSoundCloud(
-                    state = state,
-                    actions = actions,
-                )
+        DataStoreManager.NOW_PLAYING_STYLE_SOUNDCLOUD ->
+            NowPlayingContentSoundCloud(
+                state = state,
+                actions = actions,
+            )
 
-            else ->
-                NowPlayingContentSpotify(
-                    state = state,
-                    actions = actions,
-                )
-        }
-
-        // Live music-playing crimson equalizer glow (non-interactive overlay)
-        com.maxrave.simpmusic.ui.theme.SvaraNowPlayingVisualizer(
-            isPlaying = controllerState.isPlaying,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(48.dp),
-        )
+        else ->
+            NowPlayingContentSpotify(
+                state = state,
+                actions = actions,
+            )
     }
 }
